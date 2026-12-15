@@ -1,0 +1,62 @@
+name: Build & Deploy to Azure Container Apps (Free Tier)
+
+on:
+  push:
+    branches: [ main ]
+    paths: [ 'src/**' ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  REGISTRY: ghcr.io
+  RESOURCE_GROUP: novatech-rg
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        service:
+          - { name: api-gateway, path: src/ApiGateway }
+          - { name: user-service, path: src/UserService }
+          - { name: inventory-service, path: src/InventoryService }
+          - { name: order-service, path: src/OrderService }
+          - { name: notification-service, path: src/NotificationService }
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Log in to GitHub Container Registry (Free)
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push ${{ matrix.service.name }}
+        uses: docker/build-push-action@v6
+        with:
+          context: ./${{ matrix.service.path }}
+          push: true
+          tags: ${{ env.REGISTRY }}/${{ github.repository_owner }}/novatech-${{ matrix.service.name }}:latest
+
+  deploy-azure:
+    needs: build-and-push
+    runs-on: ubuntu-latest
+    steps:
+      - name: Azure Login
+        uses: azure/login@v2
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+
+      - name: Update Container Apps (minReplicas=0 for $0 idle cost)
+        run: |
+          OWNER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
+          for SVC in api-gateway user-service inventory-service order-service notification-service; do
+            az containerapp update \
+              --name $SVC \
+              --resource-group ${{ env.RESOURCE_GROUP }} \
+              --image ${{ env.REGISTRY }}/$OWNER/novatech-$SVC:latest
+          done

@@ -1,0 +1,120 @@
+services:
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: practical-rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: "guest"
+      RABBITMQ_DEFAULT_PASS: "guest"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - practical-net
+
+  user-service:
+    build:
+      context: ./src/UserService
+      dockerfile: Dockerfile
+    container_name: practical-user-service
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__DefaultConnection: "Server=host.docker.internal,1433;Database=UsersDb;User Id=${SQL_USER};Password=${SQL_PASSWORD};TrustServerCertificate=True;"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - practical-net
+
+  inventory-service:
+    build:
+      context: ./src/InventoryService
+      dockerfile: Dockerfile
+    container_name: practical-inventory-service
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__DefaultConnection: "Server=host.docker.internal,1433;Database=InventoryDb;User Id=${SQL_USER};Password=${SQL_PASSWORD};TrustServerCertificate=True;"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - practical-net
+
+  order-service:
+    build:
+      context: ./src/OrderService
+      dockerfile: Dockerfile
+    container_name: practical-order-service
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__DefaultConnection: "Server=host.docker.internal,1433;Database=OrdersDb;User Id=${SQL_USER};Password=${SQL_PASSWORD};TrustServerCertificate=True;"
+      UserServiceUrl: "http://user-service:8080"
+      InventoryServiceUrl: "http://inventory-service:8080"
+      RabbitMq__Host: "rabbitmq"
+      RabbitMq__User: "guest"
+      RabbitMq__Pass: "guest"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      user-service:
+        condition: service_started
+      inventory-service:
+        condition: service_started
+    networks:
+      - practical-net
+
+  notification-service:
+    build:
+      context: ./src/NotificationService
+      dockerfile: Dockerfile
+    container_name: practical-notification-service
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__DefaultConnection: "Server=host.docker.internal,1433;Database=NotificationsDb;User Id=${SQL_USER};Password=${SQL_PASSWORD};TrustServerCertificate=True;"
+      RabbitMq__Host: "rabbitmq"
+      RabbitMq__User: "guest"
+      RabbitMq__Pass: "guest"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - practical-net
+
+  api-gateway:
+    build:
+      context: ./src/ApiGateway
+      dockerfile: Dockerfile
+    container_name: practical-api-gateway
+    ports:
+      - "5100:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+    depends_on:
+      - user-service
+      - inventory-service
+      - order-service
+      - notification-service
+    networks:
+      - practical-net
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: practical-storefront
+    ports:
+      - "4200:80"
+    depends_on:
+      - api-gateway
+    networks:
+      - practical-net
+
+networks:
+  practical-net:
+    driver: bridge

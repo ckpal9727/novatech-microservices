@@ -1,0 +1,375 @@
+<div class="app-shell">
+  <!-- Top Navbar -->
+  <header class="navbar">
+    <div class="nav-inner">
+      <div class="brand" (click)="activeTab.set('store')">
+        <div class="brand-mark">N</div>
+        <div>
+          <div class="brand-name">NovaTech Store</div>
+          <div class="brand-sub">5 Microservices • SQL Server • RabbitMQ</div>
+        </div>
+      </div>
+
+      <nav class="nav-tabs">
+        <button [class.active]="activeTab() === 'store'" (click)="activeTab.set('store')">
+          Storefront
+        </button>
+        <button [class.active]="activeTab() === 'orders'" (click)="activeTab.set('orders'); refreshLiveFeeds()">
+          Orders &amp; Emails
+          @if (orders().length > 0) {
+            <span class="pill-count">{{ orders().length }}</span>
+          }
+        </button>
+        <button [class.active]="activeTab() === 'lab'" (click)="activeTab.set('lab'); refreshLiveFeeds()">
+          Architecture Lab
+          @if (chaosMode() !== 'normal') {
+            <span class="chaos-dot"></span>
+          }
+        </button>
+      </nav>
+
+      <div class="nav-actions">
+        <div class="user-picker">
+          <span class="user-label">Customer</span>
+          <select [ngModel]="selectedUserId()" (ngModelChange)="selectUser(+$event)">
+            @for (u of users(); track u.id) {
+              <option [value]="u.id">{{ u.name }} ({{ u.tier }})</option>
+            }
+          </select>
+        </div>
+
+        <button class="cart-btn" (click)="cartOpen.set(true)">
+          <span>Cart</span>
+          <span class="cart-badge">{{ cartCount() }}</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Toast Banner -->
+  @if (toastMessage(); as toast) {
+    <div class="toast" [class]="'toast toast-' + toast.type">
+      <span>{{ toast.text }}</span>
+      <button class="toast-close" (click)="toastMessage.set(null)">×</button>
+    </div>
+  }
+
+  <main class="main-container">
+    <!-- TAB 1: E-COMMERCE STOREFRONT -->
+    @if (activeTab() === 'store') {
+      <section class="hero-banner">
+        <div>
+          <div class="hero-eyebrow">API Gateway :5100 • YARP Reverse Proxy</div>
+          <h1>Pro Engineering Hardware, Built on Resilient Microservices.</h1>
+          <p>
+            Every checkout triggers an atomic <strong>Idempotency-Key</strong> claim, a <strong>3-step Saga</strong>
+            with automatic stock compensation, and transactional <strong>Outbox &rarr; RabbitMQ &rarr; Inbox</strong> delivery.
+          </p>
+        </div>
+        <div class="hero-status">
+          <div class="status-card">
+            <div class="status-label">UserService Mode</div>
+            <div class="status-value" [class.status-warn]="chaosMode() !== 'normal'">
+              {{ chaosMode().toUpperCase() }}
+            </div>
+            <button class="link-btn" (click)="activeTab.set('lab')">Configure in Lab &rarr;</button>
+          </div>
+        </div>
+      </section>
+
+      <div class="catalog-controls">
+        <div class="category-pills">
+          @for (cat of categories(); track cat) {
+            <button
+              class="cat-pill"
+              [class.active]="selectedCategory() === cat"
+              (click)="selectedCategory.set(cat)">
+              {{ cat }}
+            </button>
+          }
+        </div>
+        <input
+          class="search-input"
+          type="search"
+          placeholder="Search laptops, monitors, SKU..."
+          [ngModel]="searchQuery()"
+          (ngModelChange)="searchQuery.set($event)" />
+      </div>
+
+      <section class="product-grid">
+        @for (product of filteredProducts(); track product.id) {
+          <article class="product-card" [class.saga-highlight]="product.price > 5000">
+            <div class="card-top">
+              <div class="product-glyph">{{ getCategoryGlyph(product.category) }}</div>
+              @if (product.badge) {
+                <span class="badge" [class.badge-saga]="product.price > 5000">{{ product.badge }}</span>
+              }
+            </div>
+
+            <div class="product-meta">
+              <span class="sku mono">{{ product.sku }}</span>
+              <span class="stock-pill" [class.out]="product.stock === 0" [class.low]="product.stock > 0 && product.stock <= 4">
+                {{ product.stock > 0 ? product.stock + ' in stock' : 'Out of stock' }}
+              </span>
+            </div>
+
+            <h3>{{ product.name }}</h3>
+            <p class="desc">{{ product.description }}</p>
+
+            <div class="card-footer">
+              <div class="price">${{ product.price | number:'1.2-2' }}</div>
+              <div class="btn-group">
+                @if (product.stock === 0) {
+                  <button class="btn-secondary" (click)="restock(product)">+5 Restock</button>
+                } @else {
+                  <button class="btn-secondary" (click)="addToCart(product)">Add to Cart</button>
+                  <button class="btn-primary" [disabled]="isCheckingOut()" (click)="buyNow(product)">
+                    {{ isCheckingOut() ? '...' : 'Buy Now' }}
+                  </button>
+                }
+              </div>
+            </div>
+          </article>
+        }
+      </section>
+    }
+
+    <!-- TAB 2: ORDERS & ASYNC NOTIFICATIONS -->
+    @if (activeTab() === 'orders') {
+      <div class="section-header">
+        <div>
+          <h2>Orders &amp; Async Email Receipts</h2>
+          <p class="muted">Left: <code>OrdersDb.Orders</code> (Snapshot Pattern) • Right: <code>NotificationsDb.NotificationLogs</code> via RabbitMQ + Inbox</p>
+        </div>
+        <button class="btn-secondary" (click)="refreshLiveFeeds()">Refresh Live Data</button>
+      </div>
+
+      <div class="split-grid">
+        <div class="panel">
+          <div class="panel-title">Order History (OrdersDb)</div>
+          @if (orders().length === 0) {
+            <div class="empty-state">No orders placed yet. Try buying an item from the Storefront!</div>
+          } @else {
+            <div class="list-stack">
+              @for (o of orders(); track o.id) {
+                <div class="record-card">
+                  <div class="record-row">
+                    <strong>Order #{{ o.id }} — {{ o.productName }} (x{{ o.quantity }})</strong>
+                    <span class="order-status" [class]="'status-' + o.status.toLowerCase()">{{ o.status }}</span>
+                  </div>
+                  <div class="record-sub">
+                    <span>{{ o.customerName }} ({{ o.customerEmail }})</span>
+                    <strong>${{ o.totalAmount | number:'1.2-2' }}</strong>
+                  </div>
+                  @if (o.failureReason) {
+                    <div class="failure-box">{{ o.failureReason }}</div>
+                  }
+                  <div class="record-foot mono">
+                    <span>CID: {{ o.correlationId }}</span>
+                    <span>{{ o.createdAtUtc | date:'short' }}</span>
+                  </div>
+                </div>
+              }
+            </div>
+          }
+        </div>
+
+        <div class="panel">
+          <div class="panel-title">RabbitMQ Email Notifications (NotificationsDb)</div>
+          @if (notifications().length === 0) {
+            <div class="empty-state">No async emails yet. Place an order to watch Outbox &rarr; RabbitMQ &rarr; Inbox deliver here!</div>
+          } @else {
+            <div class="list-stack">
+              @for (n of notifications(); track n.id) {
+                <div class="record-card email-card">
+                  <div class="record-row">
+                    <strong>{{ n.subject }}</strong>
+                    <span class="event-tag mono">{{ n.eventType }}</span>
+                  </div>
+                  <p class="email-body">{{ n.message }}</p>
+                  <div class="record-foot mono">
+                    <span>To: {{ n.customerEmail }}</span>
+                    <span>CID: {{ n.correlationId }}</span>
+                  </div>
+                </div>
+              }
+            </div>
+          }
+        </div>
+      </div>
+    }
+
+    <!-- TAB 3: ARCHITECTURE & CHAOS LAB -->
+    @if (activeTab() === 'lab') {
+      <div class="section-header">
+        <div>
+          <h2>Live Microservices Architecture Lab</h2>
+          <p class="muted">Demonstrate Resilience, Idempotency Race Protection, Outbox Polling, and Distributed Correlation IDs in real time.</p>
+        </div>
+        <button class="btn-secondary" (click)="refreshLiveFeeds()">Refresh Tables</button>
+      </div>
+
+      <div class="lab-controls-grid">
+        <!-- Chaos Engineering Panel -->
+        <div class="panel">
+          <div class="panel-title">1. Resilience &amp; Chaos Switch (UserService)</div>
+          <p class="muted small">OrderService protects UserService calls with <strong>Circuit Breaker &rarr; Retry (Jitter) &rarr; Timeout (1.5s)</strong>.</p>
+          <div class="chaos-buttons">
+            <button [class.active]="chaosMode() === 'normal'" (click)="setChaos('normal')">Normal (200 OK)</button>
+            <button [class.active]="chaosMode() === 'flaky'" (click)="setChaos('flaky')">Flaky (2 Fails, 3rd OK)</button>
+            <button [class.active]="chaosMode() === 'slow'" (click)="setChaos('slow')">Slow (5s Hang &rarr; Timeout)</button>
+            <button [class.active]="chaosMode() === 'fail'" (click)="setChaos('fail')">Fail (500 &rarr; Circuit Open)</button>
+          </div>
+        </div>
+
+        <!-- Idempotency Race Demo -->
+        <div class="panel">
+          <div class="panel-title">2. Concurrent Idempotency Stress Test</div>
+          <p class="muted small">
+            Fires <strong>3 parallel POST /orders</strong> at the exact same millisecond with one shared <code>Idempotency-Key</code>.
+            SQL Server blocks the race with <code>409 Conflict</code> so only 1 order is created.
+          </p>
+          <button class="btn-primary" [disabled]="isCheckingOut()" (click)="runConcurrentIdempotencyDemo()">
+            Fire 3x Parallel Requests (Same Key)
+          </button>
+        </div>
+      </div>
+
+      <div class="split-grid" style="margin-top: 20px;">
+        <!-- Live Request Trace Log -->
+        <div class="panel">
+          <div class="panel-header-row">
+            <div class="panel-title">3. Live API Trace Log (X-Correlation-Id)</div>
+            <button class="link-btn" (click)="api.clearTraces()">Clear</button>
+          </div>
+          @if (api.traces().length === 0) {
+            <div class="empty-state">Trigger a checkout or chaos test to inspect Correlation IDs, latency, and replay headers.</div>
+          } @else {
+            <div class="list-stack">
+              @for (t of api.traces(); track t.id) {
+                <div class="trace-row">
+                  <div class="record-row">
+                    <span class="mono">
+                      <span class="status-code" [class.ok]="t.status < 300" [class.err]="t.status >= 400">{{ t.status }}</span>
+                      {{ t.method }} {{ t.path }}
+                    </span>
+                    <span class="mono muted">{{ t.durationMs }}ms</span>
+                  </div>
+                  <div class="trace-summary">{{ t.summary }}</div>
+                  <div class="record-foot mono">
+                    <span>CID: {{ t.correlationId }}</span>
+                    @if (t.idempotentReplay) {
+                      <span class="replay-pill">X-Idempotent-Replay: true</span>
+                    } @else if (t.idempotencyKey) {
+                      <span>Key: {{ t.idempotencyKey.slice(0, 12) }}...</span>
+                    }
+                  </div>
+                </div>
+              }
+            </div>
+          }
+        </div>
+
+        <!-- Outbox Table Inspector -->
+        <div class="panel">
+          <div class="panel-title">4. SQL OutboxMessages Table (OrdersDb)</div>
+          @if (outbox().length === 0) {
+            <div class="empty-state">No outbox events yet.</div>
+          } @else {
+            <div class="list-stack">
+              @for (m of outbox(); track m.id) {
+                <div class="record-card">
+                  <div class="record-row">
+                    <span class="event-tag mono">{{ m.eventType }}</span>
+                    <span class="order-status" [class.status-confirmed]="m.processedAtUtc" [class.status-pending]="!m.processedAtUtc">
+                      {{ m.processedAtUtc ? 'Published' : 'Pending' }}
+                    </span>
+                  </div>
+                  <div class="record-foot mono">
+                    <span>EventId: {{ m.id.slice(0, 12) }}...</span>
+                    <span>CID: {{ m.correlationId }}</span>
+                  </div>
+                </div>
+              }
+            </div>
+          }
+        </div>
+      </div>
+    }
+  </main>
+
+  <!-- Slide-Over Cart & Checkout Drawer -->
+  @if (cartOpen()) {
+    <div class="drawer-backdrop" (click)="cartOpen.set(false)"></div>
+    <aside class="drawer">
+      <div class="drawer-header">
+        <h3>Your Checkout Cart</h3>
+        <button class="toast-close" (click)="cartOpen.set(false)">×</button>
+      </div>
+
+      <div class="drawer-body">
+        @if (lastCheckoutResult(); as res) {
+          <div class="checkout-receipt" [class.receipt-ok]="res.ok" [class.receipt-err]="!res.ok">
+            <div class="receipt-title">
+              @if (res.ok) {
+                <span>{{ res.idempotentReplay ? 'Idempotent Replay (No Duplicate!)' : 'Order #' + res.order?.id + ' Confirmed!' }}</span>
+              } @else {
+                <span>Checkout Stopped (HTTP {{ res.status }})</span>
+              }
+              <span class="mono">{{ res.durationMs }}ms</span>
+            </div>
+            <p class="receipt-msg">
+              @if (res.ok) {
+                {{ res.order?.productName }} • ${{ res.order?.totalAmount | number:'1.2-2' }}
+              } @else {
+                {{ res.error }}
+              }
+            </p>
+            <div class="receipt-meta mono">
+              <span>Correlation-Id: {{ res.correlationId }}</span>
+            </div>
+            <button class="btn-retry-demo" [disabled]="isCheckingOut()" (click)="retryLastOrderSameKey()">
+              Retry Same Idempotency-Key (Test Deduplication)
+            </button>
+          </div>
+        }
+
+        @if (cart().length === 0) {
+          <div class="empty-state">Your cart is empty. Add products from the storefront or click "Buy Now".</div>
+        } @else {
+          <div class="cart-list">
+            @for (item of cart(); track item.product.id) {
+              <div class="cart-item">
+                <div>
+                  <div class="cart-item-title">{{ item.product.name }}</div>
+                  <div class="muted small">${{ item.product.price | number:'1.2-2' }} each</div>
+                  @if (item.product.price * item.quantity > 5000) {
+                    <div class="saga-warning">Line total &gt; $5,000 triggers Saga Payment Rollback!</div>
+                  }
+                </div>
+                <div class="qty-controls">
+                  <button (click)="updateCartQuantity(item.product.id, -1)">-</button>
+                  <span>{{ item.quantity }}</span>
+                  <button (click)="updateCartQuantity(item.product.id, 1)">+</button>
+                  <button class="remove-btn" (click)="removeFromCart(item.product.id)">×</button>
+                </div>
+              </div>
+            }
+          </div>
+        }
+      </div>
+
+      @if (cart().length > 0) {
+        <div class="drawer-footer">
+          <div class="subtotal-row">
+            <span>Customer ({{ activeUser()?.name }})</span>
+            <strong>${{ cartSubtotal() | number:'1.2-2' }}</strong>
+          </div>
+          <button class="btn-primary full-width" [disabled]="isCheckingOut()" (click)="checkoutCart()">
+            {{ isCheckingOut() ? 'Running Saga Checkout...' : 'Place Order ($' + (cartSubtotal() | number:'1.2-2') + ')' }}
+          </button>
+        </div>
+      }
+    </aside>
+  }
+</div>
