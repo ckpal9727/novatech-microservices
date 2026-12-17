@@ -32,7 +32,6 @@ param memory string = '0.5Gi'
 param envVars array = []
 
 @description('Secret definitions: [{ name: string, value: string }]')
-@secure()
 param secrets array = []
 
 resource containerApp 'Microsoft.App/containerApps@2024-03-01' = {
