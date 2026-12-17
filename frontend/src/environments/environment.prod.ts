@@ -1,4 +1,4 @@
 export const environment = {
   production: true,
-  gatewayUrl: 'https://novatech-gateway.azurecontainerapps.io'
+  gatewayUrl: 'https://api-gateway.livelyground-c1841f68.eastus.azurecontainerapps.io'
 };
