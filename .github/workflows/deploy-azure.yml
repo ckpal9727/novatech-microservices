@@ -94,4 +94,8 @@ jobs:
             --template-file infra/main.bicep \
             --parameters infra/prod.bicepparam \
             --parameters githubOwner=${{ github.repository_owner }} \
-            --parameters imageTag=latest
+            --parameters imageTag=latest \
+            --parameters neonUserDb="${{ secrets.NEON_USER_DB }}" \
+            --parameters neonInventoryDb="${{ secrets.NEON_INVENTORY_DB }}" \
+            --parameters neonOrderDb="${{ secrets.NEON_ORDER_DB }}" \
+            --parameters neonNotificationDb="${{ secrets.NEON_NOTIFICATION_DB }}"

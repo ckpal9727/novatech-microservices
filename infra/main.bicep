@@ -16,6 +16,18 @@ param minReplicas int = 0
 @description('Maximum replicas for all apps')
 param maxReplicas int = 3
 
+@secure()
+param neonUserDb string = ''
+
+@secure()
+param neonInventoryDb string = ''
+
+@secure()
+param neonOrderDb string = ''
+
+@secure()
+param neonNotificationDb string = ''
+
 var registryPrefix = 'ghcr.io/${toLower(githubOwner)}/novatech'
 var logAnalyticsName = 'novatech-logs-${environmentName}'
 var acaEnvName = 'novatech-env-${environmentName}'
@@ -57,8 +69,12 @@ module userService 'modules/container-app.bicep' = {
     externalIngress: false
     minReplicas: minReplicas
     maxReplicas: maxReplicas
+    secrets: [
+      { name: 'db-connection', value: neonUserDb }
+    ]
     envVars: [
       { name: 'ASPNETCORE_ENVIRONMENT', value: 'Production' }
+      { name: 'ConnectionStrings__DefaultConnection', secretRef: 'db-connection' }
     ]
   }
 }
@@ -75,8 +91,12 @@ module inventoryService 'modules/container-app.bicep' = {
     externalIngress: false
     minReplicas: minReplicas
     maxReplicas: maxReplicas
+    secrets: [
+      { name: 'db-connection', value: neonInventoryDb }
+    ]
     envVars: [
       { name: 'ASPNETCORE_ENVIRONMENT', value: 'Production' }
+      { name: 'ConnectionStrings__DefaultConnection', secretRef: 'db-connection' }
     ]
   }
 }
@@ -93,8 +113,12 @@ module orderService 'modules/container-app.bicep' = {
     externalIngress: false
     minReplicas: minReplicas
     maxReplicas: maxReplicas
+    secrets: [
+      { name: 'db-connection', value: neonOrderDb }
+    ]
     envVars: [
       { name: 'ASPNETCORE_ENVIRONMENT', value: 'Production' }
+      { name: 'ConnectionStrings__DefaultConnection', secretRef: 'db-connection' }
       { name: 'UserServiceUrl', value: 'https://${userService.outputs.fqdn}' }
       { name: 'InventoryServiceUrl', value: 'https://${inventoryService.outputs.fqdn}' }
     ]
@@ -113,8 +137,12 @@ module notificationService 'modules/container-app.bicep' = {
     externalIngress: false
     minReplicas: minReplicas
     maxReplicas: maxReplicas
+    secrets: [
+      { name: 'db-connection', value: neonNotificationDb }
+    ]
     envVars: [
       { name: 'ASPNETCORE_ENVIRONMENT', value: 'Production' }
+      { name: 'ConnectionStrings__DefaultConnection', secretRef: 'db-connection' }
     ]
   }
 }
