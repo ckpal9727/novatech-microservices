@@ -161,6 +161,10 @@ module apiGateway 'modules/container-app.bicep' = {
     maxReplicas: maxReplicas
     envVars: [
       { name: 'ASPNETCORE_ENVIRONMENT', value: 'Production' }
+      { name: 'ReverseProxy__Clusters__user-service__Destinations__user-api__Address', value: 'https://${userService.outputs.fqdn}' }
+      { name: 'ReverseProxy__Clusters__inventory-service__Destinations__inventory-api__Address', value: 'https://${inventoryService.outputs.fqdn}' }
+      { name: 'ReverseProxy__Clusters__order-service__Destinations__order-api__Address', value: 'https://${orderService.outputs.fqdn}' }
+      { name: 'ReverseProxy__Clusters__notification-service__Destinations__notification-api__Address', value: 'https://${notificationService.outputs.fqdn}' }
     ]
   }
 }
