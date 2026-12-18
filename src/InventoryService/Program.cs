@@ -95,7 +95,7 @@ app.Run();
 
 static async Task EnsureDatabaseReadyAsync(IServiceProvider services)
 {
-    for (var attempt = 1; attempt <= 15; attempt++)
+    for (var attempt = 1; attempt <= 3; attempt++)
     {
         try
         {
@@ -118,9 +118,9 @@ static async Task EnsureDatabaseReadyAsync(IServiceProvider services)
             Console.WriteLine("[INVENTORY] Connected to SQL Server (InventoryDb) successfully.");
             return;
         }
-        catch (Exception ex) when (attempt < 15)
+        catch (Exception ex) when (attempt < 3)
         {
-            Console.WriteLine($"[INVENTORY] Waiting for SQL Server (attempt {attempt}/15): {ex.Message}");
+            Console.WriteLine($"[INVENTORY] Waiting for SQL Server (attempt {attempt}/3): {ex.Message}");
             await Task.Delay(2000);
         }
     }
