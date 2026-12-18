@@ -10,6 +10,9 @@ param githubOwner string
 @description('Image tag to deploy')
 param imageTag string = 'latest'
 
+@description('Optional revision suffix to force a new revision on every deploy')
+param revisionSuffix string = ''
+
 @description('Minimum replicas for all apps (0 = scale to zero for $0 idle cost)')
 param minReplicas int = 0
 
@@ -69,6 +72,7 @@ module userService 'modules/container-app.bicep' = {
     externalIngress: false
     minReplicas: minReplicas
     maxReplicas: maxReplicas
+    revisionSuffix: revisionSuffix
     secrets: [
       { name: 'db-connection', value: neonUserDb }
     ]
@@ -91,6 +95,7 @@ module inventoryService 'modules/container-app.bicep' = {
     externalIngress: false
     minReplicas: minReplicas
     maxReplicas: maxReplicas
+    revisionSuffix: revisionSuffix
     secrets: [
       { name: 'db-connection', value: neonInventoryDb }
     ]
@@ -113,6 +118,7 @@ module orderService 'modules/container-app.bicep' = {
     externalIngress: false
     minReplicas: minReplicas
     maxReplicas: maxReplicas
+    revisionSuffix: revisionSuffix
     secrets: [
       { name: 'db-connection', value: neonOrderDb }
     ]
@@ -137,6 +143,7 @@ module notificationService 'modules/container-app.bicep' = {
     externalIngress: false
     minReplicas: minReplicas
     maxReplicas: maxReplicas
+    revisionSuffix: revisionSuffix
     secrets: [
       { name: 'db-connection', value: neonNotificationDb }
     ]
@@ -159,6 +166,7 @@ module apiGateway 'modules/container-app.bicep' = {
     externalIngress: true
     minReplicas: minReplicas
     maxReplicas: maxReplicas
+    revisionSuffix: revisionSuffix
     envVars: [
       { name: 'ASPNETCORE_ENVIRONMENT', value: 'Production' }
       { name: 'ReverseProxy__Clusters__user-service__Destinations__user-api__Address', value: 'https://${userService.outputs.fqdn}' }

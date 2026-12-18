@@ -34,6 +34,9 @@ param envVars array = []
 @description('Secret definitions: [{ name: string, value: string }]')
 param secrets array = []
 
+@description('Optional revision suffix to force a new revision on every deploy')
+param revisionSuffix string = ''
+
 resource containerApp 'Microsoft.App/containerApps@2024-03-01' = {
   name: name
   location: location
@@ -49,6 +52,7 @@ resource containerApp 'Microsoft.App/containerApps@2024-03-01' = {
       secrets: secrets
     }
     template: {
+      revisionSuffix: !empty(revisionSuffix) ? revisionSuffix : null
       containers: [
         {
           name: name

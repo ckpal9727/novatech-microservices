@@ -95,6 +95,7 @@ jobs:
             --parameters infra/prod.bicepparam \
             --parameters githubOwner=${{ github.repository_owner }} \
             --parameters imageTag=latest \
+            --parameters revisionSuffix=run-${{ github.run_number }} \
             --parameters neonUserDb="${{ secrets.NEON_USER_DB }}" \
             --parameters neonInventoryDb="${{ secrets.NEON_INVENTORY_DB }}" \
             --parameters neonOrderDb="${{ secrets.NEON_ORDER_DB }}" \
