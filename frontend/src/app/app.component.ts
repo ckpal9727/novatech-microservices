@@ -90,18 +90,18 @@ export class AppComponent implements OnInit {
       const active = users.find(u => u.id === this.selectedUserId()) ?? users[0];
       if (active) await this.api.authenticateUser(active);
 
-      const [products, orders, notifications, outbox, chaos] = await Promise.all([
+      const [productsRes, ordersRes, notificationsRes, outboxRes, chaosRes] = await Promise.allSettled([
         this.api.getProducts(),
         this.api.getOrders(),
         this.api.getNotifications(),
         this.api.getOutbox(),
         this.api.getChaosMode()
       ]);
-      this.products.set(products);
-      this.orders.set(orders);
-      this.notifications.set(notifications);
-      this.outbox.set(outbox);
-      this.chaosMode.set(chaos);
+      if (productsRes.status === 'fulfilled') this.products.set(productsRes.value);
+      if (ordersRes.status === 'fulfilled') this.orders.set(ordersRes.value);
+      if (notificationsRes.status === 'fulfilled') this.notifications.set(notificationsRes.value);
+      if (outboxRes.status === 'fulfilled') this.outbox.set(outboxRes.value);
+      if (chaosRes.status === 'fulfilled') this.chaosMode.set(chaosRes.value);
     } catch {
       this.showToast('Could not reach ApiGateway on http://localhost:5100. Make sure Docker containers are running.', 'error');
     } finally {
@@ -120,16 +120,16 @@ export class AppComponent implements OnInit {
 
   async refreshLiveFeeds(): Promise<void> {
     try {
-      const [products, orders, notifications, outbox] = await Promise.all([
+      const [productsRes, ordersRes, notificationsRes, outboxRes] = await Promise.allSettled([
         this.api.getProducts(),
         this.api.getOrders(),
         this.api.getNotifications(),
         this.api.getOutbox()
       ]);
-      this.products.set(products);
-      this.orders.set(orders);
-      this.notifications.set(notifications);
-      this.outbox.set(outbox);
+      if (productsRes.status === 'fulfilled') this.products.set(productsRes.value);
+      if (ordersRes.status === 'fulfilled') this.orders.set(ordersRes.value);
+      if (notificationsRes.status === 'fulfilled') this.notifications.set(notificationsRes.value);
+      if (outboxRes.status === 'fulfilled') this.outbox.set(outboxRes.value);
     } catch {
       // Ignore background refresh error
     }
